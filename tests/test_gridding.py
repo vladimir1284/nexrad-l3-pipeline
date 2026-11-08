@@ -1,5 +1,6 @@
 import dataclasses
 import hashlib
+import logging
 
 import numpy as np
 import pytest
@@ -103,3 +104,24 @@ def test_grid_rejects_real_azimuth_gap():
     gapped = dataclasses.replace(prod, az_start=prod.az_start[keep], levels=prod.levels[keep])
     with pytest.raises(ValueError, match="no cubren el círculo"):
         grid_radial(gapped)
+
+
+def test_grid_avisa_de_radial_perdido(caplog):
+    """Un radial perdido no es error, pero sí deja aviso en el log."""
+    prod = decode_file(DATA_DIR / "AMX_N0G_2026_07_10_05_03_18")
+    keep = prod.az_start != prod.az_start[np.argmin(np.abs(prod.az_start - 100.0))]
+    hueco = dataclasses.replace(prod, az_start=prod.az_start[keep], levels=prod.levels[keep])
+
+    with caplog.at_level(logging.WARNING, logger="ingest.gridding.aeqd"):
+        grid = grid_radial(hueco)
+
+    assert grid.data.shape == (2 * prod.n_gates,) * 2
+    assert "AMX/N0G" in caplog.text
+    assert "falta al menos un radial" in caplog.text
+
+
+def test_grid_sin_aviso_con_barrido_completo(caplog):
+    prod = decode_file(DATA_DIR / "AMX_N0G_2026_07_10_05_03_18")
+    with caplog.at_level(logging.WARNING, logger="ingest.gridding.aeqd"):
+        grid_radial(prod)
+    assert caplog.text == ""

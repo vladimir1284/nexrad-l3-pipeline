@@ -9,11 +9,14 @@ centrada en el radar, distancia y azimut desde el origen son exactos,
 no hay reproyección que hacer.
 """
 
+import logging
 from dataclasses import dataclass
 
 import numpy as np
 
 from ingest.decoder.level3 import LEVEL_BELOW_THRESHOLD, RadialProduct
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -29,15 +32,19 @@ def radar_proj4(lat: float, lon: float) -> str:
     return f"+proj=aeqd +lat_0={lat} +lon_0={lon} +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs"
 
 
-# Un hueco de este tamaño ya no se explica por jitter de la antena: con
-# radiales nominalmente cada `az_width` y jitter observado de ±0,2·az_width,
-# un radial perdido deja un hueco ≤ 2,4·az_width y dos perdidos ≥ 2,6·az_width.
-# El corte separa ambos casos y deja pasar el primero (se ensancha un radial)
-# en vez de tirar el producto entero.
+# Cortes sobre el hueco máximo entre azimuts consecutivos, en múltiplos del
+# paso nominal `az_width`. Con el jitter observado de ±0,2·az_width, un
+# barrido completo nunca pasa de 1,4·az_width, un radial perdido llega hasta
+# 2,4·az_width y dos perdidos arrancan en 2,6·az_width. Por encima del primer
+# corte se avisa (el radial anterior se ensancha, el raster sigue siendo
+# utilizable); por encima del segundo el barrido está roto y es error.
+WARN_AZ_GAP_FACTOR = 1.5
 MAX_AZ_GAP_FACTOR = 2.5
 
 
-def _radial_for_bin(az_start: np.ndarray, n_radials: int, az_width: float) -> np.ndarray:
+def _radial_for_bin(
+    az_start: np.ndarray, n_radials: int, az_width: float, label: str
+) -> np.ndarray:
     """Índice de radial para cada bin de azimut uniforme (ancho `az_width`).
 
     Los radiales llegan en orden de escaneo empezando en un azimut
@@ -52,10 +59,20 @@ def _radial_for_bin(az_start: np.ndarray, n_radials: int, az_width: float) -> np
     az = az_start % 360.0
     order = np.argsort(az, kind="stable")
     gaps = np.diff(np.concatenate([az[order], az[order[:1]] + 360.0]))
-    if gaps.max() > MAX_AZ_GAP_FACTOR * az_width:
+    gap = float(gaps.max())
+    if gap > MAX_AZ_GAP_FACTOR * az_width:
         raise ValueError(
-            f"hueco de {gaps.max():.2f}° entre radiales: no cubren el círculo "
+            f"hueco de {gap:.2f}° entre radiales: no cubren el círculo "
             f"(paso nominal {az_width:.2f}°)"
+        )
+    if gap > WARN_AZ_GAP_FACTOR * az_width:
+        log.warning(
+            "%s: hueco de %.2f° entre radiales (paso nominal %.2f°, %d radiales); "
+            "falta al menos un radial y el anterior se ensancha",
+            label,
+            gap,
+            az_width,
+            n_radials,
         )
 
     anchor = int(np.round(az[order[0]] / az_width)) % n_radials
@@ -74,7 +91,9 @@ def grid_radial(prod: RadialProduct) -> AeqdGrid:
     cell = gate_w
 
     az_width = 360.0 / n_radials
-    radial_for_bin = _radial_for_bin(prod.az_start, n_radials, az_width)
+    radial_for_bin = _radial_for_bin(
+        prod.az_start, n_radials, az_width, f"{prod.site_id}/{prod.spec.mnemonic}"
+    )
 
     # Centros de pixel: x este, y norte; fila 0 arriba (norte).
     centers = -half + (np.arange(size) + 0.5) * cell
