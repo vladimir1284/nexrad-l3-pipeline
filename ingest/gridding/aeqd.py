@@ -29,6 +29,43 @@ def radar_proj4(lat: float, lon: float) -> str:
     return f"+proj=aeqd +lat_0={lat} +lon_0={lon} +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs"
 
 
+# Un hueco de este tamaño ya no se explica por jitter de la antena: con
+# radiales nominalmente cada `az_width` y jitter observado de ±0,2·az_width,
+# un radial perdido deja un hueco ≤ 2,4·az_width y dos perdidos ≥ 2,6·az_width.
+# El corte separa ambos casos y deja pasar el primero (se ensancha un radial)
+# en vez de tirar el producto entero.
+MAX_AZ_GAP_FACTOR = 2.5
+
+
+def _radial_for_bin(az_start: np.ndarray, n_radials: int, az_width: float) -> np.ndarray:
+    """Índice de radial para cada bin de azimut uniforme (ancho `az_width`).
+
+    Los radiales llegan en orden de escaneo empezando en un azimut
+    arbitrario, y su azimut trae jitter respecto a la rejilla nominal
+    (±0,1° sobre pasos de 0,5° en productos de súper-resolución). Redondear
+    cada azimut a su bin hace que dos vecinos caigan a veces en el mismo,
+    así que se asigna por rango circular: los radiales ordenados por azimut
+    ocupan bins consecutivos a partir del bin redondeado del primero. Con
+    azimuts sin colisión el resultado es idéntico al del redondeo directo;
+    con jitter que colisiona, sigue siendo una permutación válida.
+    """
+    az = az_start % 360.0
+    order = np.argsort(az, kind="stable")
+    gaps = np.diff(np.concatenate([az[order], az[order[:1]] + 360.0]))
+    if gaps.max() > MAX_AZ_GAP_FACTOR * az_width:
+        raise ValueError(
+            f"hueco de {gaps.max():.2f}° entre radiales: no cubren el círculo "
+            f"(paso nominal {az_width:.2f}°)"
+        )
+
+    anchor = int(np.round(az[order[0]] / az_width)) % n_radials
+    bins = np.empty(n_radials, dtype=np.intp)
+    bins[order] = (anchor + np.arange(n_radials)) % n_radials
+    radial_for_bin = np.empty(n_radials, dtype=np.intp)
+    radial_for_bin[bins] = np.arange(n_radials)
+    return radial_for_bin
+
+
 def grid_radial(prod: RadialProduct) -> AeqdGrid:
     n_radials = prod.n_radials
     gate_w = prod.spec.gate_width_m
@@ -36,14 +73,8 @@ def grid_radial(prod: RadialProduct) -> AeqdGrid:
     size = 2 * prod.n_gates
     cell = gate_w
 
-    # Los radiales llegan en orden de escaneo empezando en un azimut arbitrario:
-    # se indexan por bin de azimut uniforme (ancho 360/n_radials).
     az_width = 360.0 / n_radials
-    bins = np.round(prod.az_start / az_width).astype(np.intp) % n_radials
-    if np.unique(bins).size != n_radials:
-        raise ValueError("radiales no cubren el círculo con paso uniforme")
-    radial_for_bin = np.empty(n_radials, dtype=np.intp)
-    radial_for_bin[bins] = np.arange(n_radials)
+    radial_for_bin = _radial_for_bin(prod.az_start, n_radials, az_width)
 
     # Centros de pixel: x este, y norte; fila 0 arriba (norte).
     centers = -half + (np.arange(size) + 0.5) * cell

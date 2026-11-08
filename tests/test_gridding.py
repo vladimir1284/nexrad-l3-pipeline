@@ -1,3 +1,4 @@
+import dataclasses
 import hashlib
 
 import numpy as np
@@ -61,3 +62,44 @@ def test_grid_pixel_matches_polar(fname):
     gidx = int(rng / prod.spec.gate_width_m)
 
     assert int(prod.levels[ridx, gidx]) == int(grid.data[r, c])
+
+
+def test_grid_tolerates_azimuth_jitter_collision():
+    """Dos radiales que redondean al mismo bin no descartan el producto.
+
+    Reproduce el jitter de los productos de súper-resolución de 2022
+    (issue #11): con paso nominal 0,5° y jitter de ±0,1°, dos azimuts
+    vecinos caen en el mismo bin redondeado y el mapa de bins quedaba
+    incompleto.
+    """
+    prod = decode_file(DATA_DIR / "AMX_N0G_2026_07_10_05_03_18")
+    az_width = 360.0 / prod.n_radials
+
+    # Par vecino a 302,9°/303,2°: ambos redondean al bin 606 (como en el
+    # TBW_N0G_2022_09_28_21_34_47 del issue).
+    order = np.argsort(prod.az_start)
+    k = int(np.searchsorted(prod.az_start[order], 303.0))
+    az = prod.az_start.copy()
+    az[order[k - 1]] = 302.9
+    az[order[k]] = 303.2
+    jittered = dataclasses.replace(prod, az_start=az)
+
+    bins = np.round(az / az_width).astype(int) % prod.n_radials
+    assert np.unique(bins).size == prod.n_radials - 1
+
+    grid = grid_radial(jittered)
+    ref = grid_radial(prod)
+
+    assert grid.data.shape == ref.data.shape
+    # Solo se mueven los dos radiales retocados: < 1% de los pixeles.
+    assert (grid.data != ref.data).mean() < 0.01
+
+
+def test_grid_rejects_real_azimuth_gap():
+    """Un hueco mayor que el jitter sigue siendo error."""
+    prod = decode_file(DATA_DIR / "AMX_N0G_2026_07_10_05_03_18")
+    # Sector de ~10° sin radiales: no es jitter, es un barrido incompleto.
+    keep = (prod.az_start < 100.0) | (prod.az_start >= 110.0)
+    gapped = dataclasses.replace(prod, az_start=prod.az_start[keep], levels=prod.levels[keep])
+    with pytest.raises(ValueError, match="no cubren el círculo"):
+        grid_radial(gapped)
