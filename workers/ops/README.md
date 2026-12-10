@@ -29,7 +29,7 @@ Dos crons en un solo Worker (`src/index.ts` despacha por expresión):
 | Cron | Función | Equivalente Python (borrado en la migración) |
 |---|---|---|
 | `*/5 * * * *` | monitor de frescura E2E + Telegram | `ingest/monitor.py` |
-| `17 * * * *` | retención 72 h + reconciliación R2↔Postgres | `ingest/retention/sweep.py` |
+| `17 * * * *` | retención 48 h + reconciliación R2↔Postgres | `ingest/retention/sweep.py` |
 
 Estado del monitor (último verde/rojo por sitio, para alertar solo en
 transiciones) en la tabla `ops_monitor_state`

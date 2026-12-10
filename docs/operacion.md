@@ -23,7 +23,7 @@ CI reconstruye y publica la imagen en cada push a `main`.
    └─────────┘                 └─────────┘          └───────────┘  metadata  ├────────┤
                                                                    upserts   │   D1   │
  Cloudflare (Worker nexrad-l3-ops)                                           └────────┘
-   ┌───────────────┐  cron 17 * * * *: borra > 72 h + reconcilia huérfanos        ▲
+   ┌───────────────┐  cron 17 * * * *: borra > 48 h + reconcilia huérfanos        ▲
    │  sweep        │──────────────────────────────────────────────────────────────┤
    ├───────────────┤  cron */5: ¿raster < 30 min y objeto R2? → 🔴/🟢 Telegram    │
    │  monitor      │──────────────────────────────────────────────────────────────┘
@@ -46,7 +46,7 @@ Crons de los Workers de Cloudflare (`nexrad-l3-ops`, detalle en `workers/ops/REA
 | `37 * * * *` (wind, Worker `nexrad-l3-wind`) | Viento GFS 10 m desde el filtro de NOMADS para los sitios de `radars` → JSON por (sitio, valid_time) a R2 + fila en `wind_grids`. Idempotente (upsert solo gana con ciclo más nuevo, objeto reemplazado se borra); máx. `MAX_FETCHES` descargas por corrida, lo más fresco primero. | Ninguno — el estado es D1 |
 | `* * * * *` + `39 * * * *` (lightning, Worker `nexrad-l3-lightning`) | Rayos GLM (GOES-19) → JSON por (sitio, cubo de 300 s) a R2 + fila **siempre** en `lightning_buckets` (aun con 0 rayos — así el viewer distingue calma de hueco). El minutero ingiere cubos cerrados hace ≥ 90 s del lookback de 30 min; el horario repite con lookback de 72 h (backfill). Idempotente (`INSERT OR IGNORE`, objetos inmutables); máx. `MAX_BUCKETS`/`MAX_BUCKETS_BACKFILL` cubos por corrida, lo fresco primero. | Ninguno — el estado es D1 |
 | `*/5 * * * *` (monitor) | Tres capas por sitio: rasters (¿D1 con < 30 min **y** su objeto R2 responde a HEAD? — valida la cadena bucket→poller→processor→R2/D1), viento (`SITE:wind`: ¿cobertura futura ≥ 2 h?) y rayos (`SITE:ltg`: ¿último cubo < 30 min?). Viento/rayos se activan solos cuando su tabla tiene filas. Telegram: resumen 🩺 en el primer chequeo de una clave, después **solo transiciones** (🔴 al caer, 🟢 al recuperar). Sin secrets de Telegram queda en modo solo-log. | Último estado por clave en la tabla D1 `ops_monitor_state` |
-| `17 * * * *` (sweep) | Borra rasters con `vol_time`, grillas de viento con `valid_time` y cubos de rayos con `bucket_start` fuera de la ventana de 72 h (objetos R2 primero, filas D1 después) y barre `phenomena`/`vwp`. Después reconcilia R2↔D1: limpia huérfanos (objeto sin fila en `rasters`, `wind_grids` ni `lightning_buckets`, ignorando objetos con < 1 h) y filas colgantes (verificadas con HEAD antes de borrar). | Ninguno |
+| `17 * * * *` (sweep) | Borra rasters con `vol_time`, grillas de viento con `valid_time` y cubos de rayos con `bucket_start` fuera de la ventana de 48 h (objetos R2 primero, filas D1 después) y barre `phenomena`/`vwp`. Después reconcilia R2↔D1: limpia huérfanos (objeto sin fila en `rasters`, `wind_grids` ni `lightning_buckets`, ignorando objetos con < 1 h) y filas colgantes (verificadas con HEAD antes de borrar). | Ninguno |
 
 El umbral de 30 min funciona porque el feed es continuo (volumen cada 4–10 min según VCP): más de 30 min sin producto = cadena rota, no cielo despejado.
 

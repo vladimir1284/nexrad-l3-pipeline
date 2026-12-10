@@ -54,11 +54,11 @@ Radares NEXRAD → NOAA/Unidata → s3://unidata-nexrad-level3 (público, anóni
 - **Malla AEQD por producto: celda = gate nativo, extensión = rango nativo.** Nada de grilla común por radar — inflaría todos los COGs a la resolución del producto más fino sin ganar dato. Grillas resultantes: N0B 3680×3680 @ 0.25 km (peor caso, bajo el cap de textura WebGL de 4096), N0G 2400×2400 @ 0.25 km, DVL 920×920 @ 1 km, EET 692×692 @ 1 km, DAA/DTA/DU3 1840×1840 @ 0.25 km. uint8/uint16 comprimido → pocos MB por COG.
 - **uv para gestión de paquetes y entornos Python.** No pip/venv/poetry directos: `uv venv`, `uv pip install`, lockfile con uv. Aplica al Dockerfile del procesador y al desarrollo local.
 - **Un solo directorio de entrada para todos los sitios×productos.** El procesador no discrimina por nombre de fichero: decodifica el contenido. La selección de qué baja vive en la config del poller (`NEXRAD_SITES`/`NEXRAD_PRODUCTS` o flags).
-- **Rotación temporal: ventana de 3 días (72 h), configurable.** Sweep periódico que borra filas D1 y objetos R2 fuera de ventana, con pase de reconciliación (huérfanos en R2 sin fila / filas apuntando a objeto inexistente). R2 lifecycle rules como red de seguridad.
+- **Rotación temporal: ventana de 2 días (48 h), configurable.** Sweep periódico que borra filas D1 y objetos R2 fuera de ventana, con pase de reconciliación (huérfanos en R2 sin fila / filas apuntando a objeto inexistente). R2 lifecycle rules como red de seguridad.
 
 ## Alcance del demo
 
-- **Sitios:** 2–4 radares configurables, propuesta inicial Florida/Caribe: `KAMX` (Miami), `KBYX` (Key West), `TJUA` (Puerto Rico). Lista en config, sin hardcodear.
+- **Sitios:** radares configurables, hoy los 12 de la franja del Golfo: `KBRO`, `KCRP`, `KHGX`, `KLCH`, `KHDC`, `KMOB`, `KEVX`, `KTLH`, `KTBW`, `KBYX`, `KAMX`, `KEOX`. Lista en config (`NEXRAD_SITES`, ids de 3 chars sin prefijo K/T), sin hardcodear.
 - **Productos core** (verificados contra el feed real el 2026-07-04 — los códigos legacy 19/20/27/41/57-raster/78/79/80/94/99-bajas ya **no fluyen**; estos son los reemplazos vivos):
 
 | Categoría | Producto (código / mnemónico) | Geometría nativa |

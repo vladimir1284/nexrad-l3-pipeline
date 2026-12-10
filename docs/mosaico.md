@@ -104,17 +104,22 @@ y cambiar de producto en el viewer no cambie la extensión de la vista.
 
 Cap duro de **4096 px** por lado: por encima, el viewer no puede subir la
 textura a la GPU. Es un error de configuración, no un aviso. Para el dominio
-`GULF` (AMX, BYX, HDC, EOX) con el radio de N0B:
+`GULF` (12 sitios, de BRO en Brownsville a BYX en Cayo Hueso) con el radio
+de N0B:
 
-| `MOSAIC_CELL_M` | malla | |
+| `MOSAIC_CELL_M` | malla | pico de memoria medido |
 |---|---|---|
-| 2000 | 962 × 842 | |
-| **1000** (default) | 1924 × 1682 | |
-| 500 | 3848 × 3362 | entra, pero ~4x de memoria en la composición |
-| 250 | 7696 × 6724 | **rechazado** |
+| **2000** (default) | 1320 × 846 | 678 MB |
+| 1500 | 1758 × 1128 | 1017 MB |
+| 1000 | 2638 × 1692 | 1968 MB |
+| 500 | 5276 × 3384 | **rechazado** por el cap |
 
 El default no lo fija el cap de textura sino la memoria del VPS: el pico es
-el stack de N fuentes en float32 sobre la malla del dominio.
+el stack de N fuentes en float32 sobre la malla del dominio, y `compose()`
+lo duplica (`np.stack` de `phys` y de `quality` a la vez). Escala con
+N sitios × píxeles del dominio y **no** con el tiempo que haga — los arrays
+se reservan llenos siempre. El límite del servicio `mosaic` es 1G: subir la
+resolución exige subirlo antes.
 
 ## La rejilla temporal
 
@@ -145,9 +150,9 @@ recomponer reescribe el mismo objeto.
 
 | Variable | Default | |
 |---|---|---|
-| `MOSAIC_DOMAINS` | — | `GULF=AMX,BYX,HDC,EOX;OTRO=XXX,YYY` |
+| `MOSAIC_DOMAINS` | — | `GULF=AMX,BRO,BYX,…;OTRO=XXX,YYY` |
 | `MOSAIC_PRODUCTS` | `153` | códigos NEXRAD |
-| `MOSAIC_CELL_M` | `1000` | |
+| `MOSAIC_CELL_M` | `2000` | |
 | `MOSAIC_METHOD` | `weighted` | o `lowest_beam` |
 | `MOSAIC_H_REF_M` | `4000` | calibración del experto |
 | `MOSAIC_R_REF_M` | `200000` | calibración del experto |
@@ -157,7 +162,7 @@ recomponer reescribe el mismo objeto.
 | `MOSAIC_LOOKBACK_S` | `3600` | ventana de recuperación |
 | `MOSAIC_MAX_SLOTS` | `12` | tope por corrida |
 
-El sweep de retención de 72 h y la reconciliación R2↔Postgres cubren
+El sweep de retención de 48 h y la reconciliación R2↔Postgres cubren
 `mosaic_rasters` igual que las demás tablas. Las claves llevan prefijo
 `mosaic/` propio: si `api/` se desplegara sin conocer la tabla, la
 reconciliación excluye el prefijo entero en vez de tratar sus objetos como

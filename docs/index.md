@@ -11,7 +11,7 @@ Es el hermano "cloud/demo" de **LAMULA-Ingest**: misma lógica de dominio NEXRAD
 - **Sitios:** 2–4 radares configurables, propuesta inicial Florida/Caribe: `KAMX` (Miami), `KBYX` (Key West), `TJUA` (Puerto Rico). Lista en config, sin hardcodear.
 - **Productos:** ver [Productos](productos.md) — códigos vivos verificados contra el feed real.
 - **Elevación única:** 0.5° para productos radiales por elevación.
-- **Retención:** 3 días (72 h), configurable.
+- **Retención:** 2 días (48 h), configurable.
 
 ## Documentos
 

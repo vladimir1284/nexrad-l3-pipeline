@@ -188,7 +188,7 @@ services:
     image: ghcr.io/vladimir1284/nexrad-l3-pipeline:${IMAGE_TAG:-latest}
     command: ["poll", "/data/incoming", "--interval", "60"]
     environment:
-      NEXRAD_SITES: ${NEXRAD_SITES:-AMX,BYX,JUA,HDC,EOX}
+      NEXRAD_SITES: ${NEXRAD_SITES:-AMX,BRO,BYX,CRP,EOX,EVX,HDC,HGX,LCH,MOB,TBW,TLH}
       # NEXRAD_PRODUCTS: sin definir = todos los registrados (F4: N0B)
       BETTERSTACK_HOST: ${BETTERSTACK_HOST}
       BETTERSTACK_SOURCE_TOKEN_FILE: /run/secrets/nexrad_betterstack_source_token
@@ -255,11 +255,13 @@ services:
         delay: 5s
       resources:
         limits:
-          memory: 1G
+          # N0B es el pico: 928 MB medidos sobre la malla 3680x3680 (decode +
+          # grillado + escritura COG en el mismo proceso). 1G no dejaba margen.
+          memory: 2G
 
   wind:
     image: ghcr.io/vladimir1284/nexrad-l3-pipeline:${IMAGE_TAG:-latest}
-    command: ["wind", "--interval", "3600", "--lookahead", "4", "--heartbeat", "/tmp/.wind_heartbeat", "--levels", "10m,850hPa,700hPa,500hPa"]
+    command: ["wind", "--interval", "3600", "--lookahead", "4", "--window", "48", "--heartbeat", "/tmp/.wind_heartbeat", "--levels", "10m,850hPa,700hPa,500hPa"]
     environment:
       R2_ENDPOINT: ${R2_ENDPOINT}
       R2_BUCKET: ${R2_BUCKET}
@@ -300,7 +302,7 @@ services:
 
   lightning:
     image: ghcr.io/vladimir1284/nexrad-l3-pipeline:${IMAGE_TAG:-latest}
-    command: ["lightning", "--interval", "60", "--heartbeat", "/tmp/.lightning_heartbeat"]
+    command: ["lightning", "--interval", "60", "--window", "48", "--heartbeat", "/tmp/.lightning_heartbeat"]
     environment:
       R2_ENDPOINT: ${R2_ENDPOINT}
       R2_BUCKET: ${R2_BUCKET}
@@ -342,8 +344,11 @@ services:
   # Mosaico multi-radar. Lee los COG por radar de vuelta desde R2 (el
   # procesador borra los locales) y compone un COG por slot cerrado.
   # Memoria: el pico es el stack de N fuentes en float32 sobre la malla del
-  # dominio — ~50 MB por array a 1000 m con 4 sitios. A 500 m sube ~4x, así
-  # que bajar MOSAIC_CELL_M exige subir este límite.
+  # dominio, y compose() lo duplica (np.stack de phys y de quality a la vez).
+  # Escala con N sitios x pixeles del dominio, no con el tiempo que haga: los
+  # arrays se reservan llenos siempre. Medido con 12 sitios sobre el dominio
+  # GULF: 678 MB a 2000 m, 1017 MB a 1500 m, 1968 MB a 1000 m. Bajar
+  # MOSAIC_CELL_M o añadir sitios exige subir este límite.
   mosaic:
     image: ghcr.io/vladimir1284/nexrad-l3-pipeline:${IMAGE_TAG:-latest}
     command: ["mosaic", "--interval", "60", "--heartbeat", "/tmp/.mosaic_heartbeat"]
@@ -363,9 +368,9 @@ services:
       BETTERSTACK_HOST: ${BETTERSTACK_HOST}
       BETTERSTACK_SOURCE_TOKEN_FILE: /run/secrets/nexrad_betterstack_source_token
       # Pertenencia, no geometría: la malla sale de las filas vivas de radars.
-      MOSAIC_DOMAINS: ${MOSAIC_DOMAINS:-GULF=AMX,BYX,HDC,EOX}
+      MOSAIC_DOMAINS: ${MOSAIC_DOMAINS:-GULF=AMX,BRO,BYX,CRP,EOX,EVX,HDC,HGX,LCH,MOB,TBW,TLH}
       MOSAIC_PRODUCTS: ${MOSAIC_PRODUCTS:-153}
-      MOSAIC_CELL_M: ${MOSAIC_CELL_M:-1000}
+      MOSAIC_CELL_M: ${MOSAIC_CELL_M:-2000}
       MOSAIC_METHOD: ${MOSAIC_METHOD:-weighted}
       # Calibración del campo de calidad: la ajusta el experto sin redeploy.
       MOSAIC_H_REF_M: ${MOSAIC_H_REF_M:-4000}

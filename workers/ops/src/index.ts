@@ -382,7 +382,7 @@ interface PurgeResult {
  * calificar). Si la propia API no responde, se omite el ciclo entero
  * — no es time-critical, corre cada hora. */
 async function runSweep(env: Env): Promise<void> {
-  const windowHours = parseFloat(env.WINDOW_HOURS || "72");
+  const windowHours = parseFloat(env.WINDOW_HOURS || "48");
   const cutoff = new Date(Date.now() - windowHours * 3_600_000).toISOString().slice(0, 19);
 
   let expired: ExpiredR2Keys;
