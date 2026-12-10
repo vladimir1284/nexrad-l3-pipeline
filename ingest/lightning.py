@@ -288,7 +288,7 @@ class LightningIngestor:
         list_prefix: ListFn | None = None,
         fetch_file: FetchFileFn | None = None,
         base_url: str = GLM_BASE,
-        window_h: float = 72.0,
+        window_h: float = 48.0,
         margin_s: float = 90.0,
         radius_km: float = 460.0,
         max_buckets: int = 200,

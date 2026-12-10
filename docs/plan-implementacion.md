@@ -64,7 +64,7 @@ Servicio poller del bucket S3 público (`l3proc poll`: watermark por sitio×prod
 
 ### F5 — Retención + monitor como servicio
 
-Sweep de 72 h + reconciliación + monitor de frescura como servicio del stack con alertas Telegram.
+Sweep de 48 h + reconciliación + monitor de frescura como servicio del stack con alertas Telegram.
 
 > **Puerta:** inyectar datos con timestamps viejos → el sweep los borra; borrar una fila D1 a mano → la reconciliación lo reporta; apagar el procesador → llega alerta Telegram y llega la recuperación al reencenderlo.
 

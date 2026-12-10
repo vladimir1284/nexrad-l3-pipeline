@@ -331,7 +331,7 @@ class WindIngestor:
         *,
         fetch: FetchFn | None = None,
         levels: Sequence[Level] = LEVELS,
-        window_h: float = 72.0,
+        window_h: float = 48.0,
         lookahead_h: float = 2.0,
         pause_s: float = 2.0,
         key_prefix: str = "",

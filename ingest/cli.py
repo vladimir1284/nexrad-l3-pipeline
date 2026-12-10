@@ -338,7 +338,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_wind.add_argument("--once", action="store_true", help="una corrida y salir")
     p_wind.add_argument(
-        "--window", type=float, default=72.0, help="ventana hacia atrás en horas (def. 72)"
+        "--window", type=float, default=48.0, help="ventana hacia atrás en horas (def. 48)"
     )
     p_wind.add_argument(
         "--lookahead", type=float, default=2.0, help="horas de pronóstico hacia delante (def. 2)"
@@ -374,7 +374,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_lightning.add_argument("--once", action="store_true", help="una corrida y salir")
     p_lightning.add_argument(
-        "--window", type=float, default=72.0, help="ventana hacia atrás en horas (def. 72)"
+        "--window", type=float, default=48.0, help="ventana hacia atrás en horas (def. 48)"
     )
     p_lightning.add_argument(
         "--margin",
