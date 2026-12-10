@@ -31,7 +31,11 @@
     "MAX_AGE_MIN": "30",
     "WIND_MIN_LEAD_H": "2", // viento fresco = cobertura ≥ 2 h por delante; margen frente a LOOKAHEAD_HOURS=4 del Worker wind (cron horario, decae 1:1 entre corridas)
     "LTG_MAX_AGE_MIN": "30", // rayos frescos = último cubo de 300 s con menos de 30 min
-    "WINDOW_HOURS": "48",
+    // TEMPORAL hasta 2026-12-12: la retención objetivo es 48 h, pero el
+    // primer sweep con 48 borraría de golpe toda la franja de 48-72 h.
+    // La ingesta ya va con --window 48, así que esa franja se vacía sola
+    // por caducidad. Pasados dos días, bajar este valor a "48".
+    "WINDOW_HOURS": "72",
     // Prefijo de clave R2 de la instancia vigilada: TIENE que coincidir con
     // el R2_KEY_PREFIX del stack. Vacío = bucket entero (producción hoy);
     // con otras instancias compartiendo bucket, dejarlo vacío hace que la
