@@ -20,6 +20,7 @@
 #   printf '%s' "$NEXRAD_VIEWER_PG_PASSWORD" | docker secret create nexrad_viewer_pg_password -
 #   printf '%s' "$NUXT_ADMIN_TOKEN"          | docker secret create nexrad_viewer_admin_token -
 #   printf '%s' "$NUXT_TURNSTILE_SECRET"     | docker secret create nexrad_viewer_turnstile_secret -
+#   printf '%s' "$NUXT_VAPID_PRIVATE_KEY"    | docker secret create nexrad_viewer_vapid_private_key -
 #
 # OJO: estas variables deben estar exportadas EN LA MISMA SHELL que corre
 # `docker secret create`. Si no lo están, `printf` escribe cero bytes y el
@@ -114,6 +115,7 @@ services:
         export NUXT_PG_PASSWORD="$$(cat /run/secrets/nexrad_viewer_pg_password)"
         export NUXT_ADMIN_TOKEN="$$(cat /run/secrets/nexrad_viewer_admin_token)"
         export NUXT_TURNSTILE_SECRET="$$(cat /run/secrets/nexrad_viewer_turnstile_secret)"
+        export NUXT_VAPID_PRIVATE_KEY="$$(cat /run/secrets/nexrad_viewer_vapid_private_key)"
         exec node .output/server/index.mjs
     environment:
       NUXT_PG_HOST: postgres
@@ -127,6 +129,22 @@ services:
       # Origen canónico de los hreflang/canonical: nuxt.config.ts no puede
       # fijarlo (se evalúa en build), así que se inyecta en arranque.
       NUXT_PUBLIC_I18N_BASE_URL: ${NUXT_PUBLIC_I18N_BASE_URL:-https://webviewer.ladetec.com}
+      # Web Push (alertas, decisión 64 del viewer). La clave PÚBLICA viaja a
+      # cada navegador que se suscribe: no es secreto. La privada va por
+      # secret, arriba en `command`. Faltando cualquiera de las dos, el
+      # viewer responde `enabled: false` en /api/alerts/config y no ofrece
+      # alertas — nunca una clave por defecto.
+      NUXT_VAPID_PUBLIC_KEY: ${NUXT_VAPID_PUBLIC_KEY}
+      # Contacto que los servicios de push exigen por si hay que avisar de un
+      # problema con nuestros envíos. Que sea un buzón que alguien lea.
+      NUXT_VAPID_SUBJECT: ${NUXT_VAPID_SUBJECT:-mailto:soporte@ladetec.com}
+      # Android App Links de la TWA: los sirve /.well-known/assetlinks.json.
+      # Vacíos hasta que Bubblewrap genere el paquete y su huella (fase A0);
+      # con ellos vacíos el endpoint devuelve [] y no rompe nada. OJO: con
+      # Play App Signing hacen falta DOS huellas separadas por coma, la de
+      # subida y la de Play, o los deep links dejan de verificar sin error.
+      NUXT_ANDROID_PACKAGE: ${NUXT_ANDROID_PACKAGE}
+      NUXT_ANDROID_FINGERPRINTS: ${NUXT_ANDROID_FINGERPRINTS}
     networks:
       - default
       - postgres-public
@@ -135,6 +153,7 @@ services:
       - nexrad_viewer_pg_password
       - nexrad_viewer_admin_token
       - nexrad_viewer_turnstile_secret
+      - nexrad_viewer_vapid_private_key
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
@@ -420,6 +439,8 @@ secrets:
   nexrad_viewer_admin_token:
     external: true
   nexrad_viewer_turnstile_secret:
+    external: true
+  nexrad_viewer_vapid_private_key:
     external: true
   nexrad_betterstack_source_token:
     external: true
