@@ -140,11 +140,20 @@ services:
       NUXT_VAPID_SUBJECT: ${NUXT_VAPID_SUBJECT:-mailto:soporte@ladetec.com}
       # Android App Links de la TWA: los sirve /.well-known/assetlinks.json.
       # Vacíos hasta que Bubblewrap genere el paquete y su huella (fase A0);
-      # con ellos vacíos el endpoint devuelve [] y no rompe nada. OJO: con
-      # Play App Signing hacen falta DOS huellas separadas por coma, la de
-      # subida y la de Play, o los deep links dejan de verificar sin error.
+      # con ellos vacíos el endpoint devuelve [] y no rompe nada. OJO: con la
+      # firma híbrida quantum-ready de Play hacen falta CUATRO huellas
+      # separadas por coma —subida, clásica híbrida, post-cuántica y la de
+      # «Previous app signing keys»— o los deep links dejan de verificar sin
+      # error de ningún tipo. Detalle en docs/app-android.md del viewer.
       NUXT_ANDROID_PACKAGE: ${NUXT_ANDROID_PACKAGE}
       NUXT_ANDROID_FINGERPRINTS: ${NUXT_ANDROID_FINGERPRINTS}
+      # Evaluador de alertas (F8/A1.3 del viewer). Apagado salvo que valga
+      # 1/true/yes. Enciéndelo solo con las claves VAPID puestas: sin ellas
+      # el tick no arranca a propósito, porque llenar alert_events de avisos
+      # que nadie recibe impediría re-enviarlos luego por la deduplicación.
+      # Corre un tick cada 30 s y toma un advisory lock de Postgres, así que
+      # con varias réplicas solo trabaja una.
+      NUXT_ALERTS_ENABLED: ${NUXT_ALERTS_ENABLED:-0}
     networks:
       - default
       - postgres-public
