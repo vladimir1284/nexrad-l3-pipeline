@@ -29,7 +29,7 @@
     "API_BASE_URL": "https://nexrad-api.ladetec.com",
     "NEXRAD_SITES": "AMX,BRO,BYX,CRP,EOX,EVX,HDC,HGX,LCH,MOB,TBW,TLH",
     "MAX_AGE_MIN": "30",
-    "WIND_MIN_LEAD_H": "2", // viento fresco = cobertura ≥ 2 h por delante; margen frente a LOOKAHEAD_HOURS=4 del Worker wind (cron horario, decae 1:1 entre corridas)
+    "WIND_MIN_LEAD_H": "1", // viento fresco = cobertura ≥ 1 h por delante. El servicio wind corre cada hora con --lookahead 4 → en régimen normal la cobertura oscila ~2–4 h; con 2 h de umbral alertaba en cada hueco entre corridas
     "LTG_MAX_AGE_MIN": "30", // rayos frescos = último cubo de 300 s con menos de 30 min
     // TEMPORAL hasta 2026-12-12: la retención objetivo es 48 h, pero el
     // primer sweep con 48 borraría de golpe toda la franja de 48-72 h.

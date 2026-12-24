@@ -39,7 +39,13 @@ log = logging.getLogger(__name__)
 
 GRID_STEP = 0.25  # grados; grilla GFS 0p25
 HALF_SPAN_DEG = 6.0  # dominio por sitio: radar ± 6°
-FH_MAX = 12  # forecast hour máximo aceptado (ciclos cada 6 h → ~2 h de colchón)
+# forecast hour máximo aceptado. Con 12 no había colchón real: GFS publica
+# ~3.5–5 h tras el ciclo, así que el ciclo C solo cubría hasta C+12 cuando
+# el siguiente aparece hacia C+10 — la cobertura futura bajaba a ~1–2 h en
+# cada ciclo y el monitor de ops alertaba 4 veces al día por sitio. Con 18
+# el ciclo previo cubre el hueco y hace falta perder ~2 ciclos seguidos
+# para que la cobertura caiga bajo `--lookahead`.
+FH_MAX = 18
 CYCLE_STEP_H = 6  # ciclos GFS: 00/06/12/18Z
 MODEL = "gfs0p25"
 NOMADS_FILTER = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl"
