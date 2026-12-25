@@ -146,15 +146,17 @@ def test_resolve_levels():
         resolve_levels(["bogus"])
 
 
-def test_candidate_cycles_fh_0_a_12():
+def test_candidate_cycles_fh_0_a_18():
     assert candidate_cycles(datetime(2026, 7, 18, 12)) == [
         (datetime(2026, 7, 18, 12), 0),
         (datetime(2026, 7, 18, 6), 6),
         (datetime(2026, 7, 18, 0), 12),
+        (datetime(2026, 7, 17, 18), 18),
     ]
     assert candidate_cycles(datetime(2026, 7, 18, 13)) == [
         (datetime(2026, 7, 18, 12), 1),
         (datetime(2026, 7, 18, 6), 7),
+        (datetime(2026, 7, 18, 0), 13),
     ]
 
 
@@ -303,6 +305,22 @@ def test_run_once_publica_ventana_completa(env):
     # criterio de aceptación del viewer: JSON válido con u/v de nx*ny
     doc = json.loads(r2.objects[rows[0]["r2_key"]])
     assert len(doc["u"]) == doc["header"]["nx"] * doc["header"]["ny"]
+
+
+def test_ciclo_retrasado_lo_cubre_el_anterior_con_fh_mayor_que_12(env):
+    """Hueco normal de publicación: 06Z aún no está y 12Z tampoco.
+
+    Con FH_MAX=12 los valid_times 13:00+ quedaban sin dato (y el monitor
+    alertaba); con 18 el 00Z los cubre hasta f017.
+    """
+    pg, _r2, nomads, ingestor = env
+    nomads.available = {datetime(2026, 7, 18, 0)}
+
+    stats = ingestor.run_once(now=NOW)
+
+    assert stats == {"published": 5, "fresh": 0, "failed": 0}
+    rows = pg.execute("SELECT * FROM wind_grids ORDER BY valid_time")
+    assert [r["forecast_hour"] for r in rows] == [13, 14, 15, 16, 17]
 
 
 def test_rerun_sin_datos_nuevos_es_noop(env):

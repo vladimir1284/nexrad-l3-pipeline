@@ -184,6 +184,12 @@ async function checkRaster(env: Env, site: string, maxAgeMin: number): Promise<C
   }
 }
 
+/** Modo degradado del viento: el servicio sube un valid_time nuevo por
+ * corrida horaria, así que >3 h sin objetos nuevos = no está corriendo.
+ * Desacoplado de WIND_MIN_LEAD_H (antes `minLeadH * 60`): con umbral de
+ * 1 h daría alertas en cada hueco entre corridas. */
+const WIND_FALLBACK_MAX_AGE_MIN = 180;
+
 /** Viento: lo que rompe al viewer es quedarse sin cobertura futura, no
  * la edad del último insert — fresco = MAX(valid_time) llega al menos
  * WIND_MIN_LEAD_H horas por delante de ahora. En modo degradado se cae
@@ -211,7 +217,7 @@ async function checkWind(env: Env, site: string, minLeadH: number): Promise<Chec
     return { key, fresh: true, reason: `ok (cobertura +${leadH.toFixed(1)} h)` };
   } catch (exc) {
     console.error(`monitor: API inalcanzable para checkWind(${site}), cayendo a R2:`, exc);
-    return fallbackByRecentUpload(env, key, `${keyPrefix(env)}${site}/WIND/`, minLeadH * 60);
+    return fallbackByRecentUpload(env, key, `${keyPrefix(env)}${site}/WIND/`, WIND_FALLBACK_MAX_AGE_MIN);
   }
 }
 
@@ -259,6 +265,23 @@ async function layerActive(
   }
 }
 
+const TELEGRAM_MAX_CHARS = 4000; // límite API 4096, con margen
+
+/** Junta líneas en bloques de como mucho `max` caracteres. */
+function chunkMessages(lines: string[], max: number): string[] {
+  const out: string[] = [];
+  let cur = "";
+  for (const line of lines) {
+    if (cur && cur.length + 1 + line.length > max) {
+      out.push(cur);
+      cur = "";
+    }
+    cur = cur ? `${cur}\n${line}` : line;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
 function fmtStatus(st: CheckStatus): string {
   return `${st.fresh ? "🟢" : "🔴"} ${st.key}: ${st.reason}`;
 }
@@ -266,7 +289,7 @@ function fmtStatus(st: CheckStatus): string {
 async function runMonitor(env: Env): Promise<void> {
   const sites = env.NEXRAD_SITES.split(",").map((s) => s.trim()).filter(Boolean);
   const maxAgeMin = parseFloat(env.MAX_AGE_MIN || "30");
-  const windMinLeadH = parseFloat(env.WIND_MIN_LEAD_H || "2");
+  const windMinLeadH = parseFloat(env.WIND_MIN_LEAD_H || "1");
   const ltgMaxAgeMin = parseFloat(env.LTG_MAX_AGE_MIN || "30");
 
   let prevRows: { site_id: string; fresh: number }[];
@@ -328,7 +351,9 @@ async function runMonitor(env: Env): Promise<void> {
       console.log(`monitor: ${st.key} ${st.reason}`);
     }
   }
-  for (const text of messages) await sendTelegram(env, text);
+  // Un solo mensaje por corrida (troceado al límite de Telegram): un
+  // fallo común a los 12 sitios eran 12 notificaciones sueltas.
+  for (const text of chunkMessages(messages, TELEGRAM_MAX_CHARS)) await sendTelegram(env, text);
 
   if (statuses.length) {
     try {
